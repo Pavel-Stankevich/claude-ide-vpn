@@ -49,6 +49,11 @@ fi
 
 mkdir -p "$WORKSPACE"
 
+# ── alias docker-compose -> docker compose ──────────────────
+if ! command -v docker-compose >/dev/null 2>&1; then
+    printf '#!/usr/bin/env bash\nexec docker compose "$@"\n' > /usr/local/bin/docker-compose 2>/dev/null && chmod +x /usr/local/bin/docker-compose 2>/dev/null || true
+fi
+
 # ── ждём, пока vpn-sidecar поднимет туннель ─────────────────
 # ide стартует сразу после vpn (depends_on), но туннель поднимается секунды:
 # fail-closed уже режет трафик, а маршрутов ещё нет.

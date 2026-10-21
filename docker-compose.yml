@@ -64,6 +64,22 @@ services:
     env_file: .env
     environment:
       DOCKER_TLS_CERTDIR: ""          # в пределах общего netns TLS не нужен
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        /usr/local/bin/dockerd-entrypoint.sh &
+        PID=$$!;
+        trap 'kill -TERM $$PID 2>/dev/null; exit 0' TERM INT;
+        while kill -0 $$PID 2>/dev/null; do
+          if [ ! -d /sys/class/net/eth0 ]; then
+            echo "[dind] сетевой namespace исчез (vpn перезапущен) — рестарт";
+            kill -TERM $$PID 2>/dev/null;
+            exit 1;
+          fi;
+          sleep 2;
+        done;
+        exit 1
     volumes:
       - docker-data:/var/lib/docker   # образы/контейнеры — отдельно от IDE_HOME
       - ${IDE_HOME:-./ide-home}:/root # доступ к файлам проектов для bind-mount'ов (docker run -v)

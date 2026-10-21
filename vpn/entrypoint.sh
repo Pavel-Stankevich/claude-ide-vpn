@@ -23,12 +23,19 @@ log "fail-closed: весь исходящий трафик заблокиров�
 iptables -P OUTPUT DROP
 iptables -A OUTPUT -o lo -j ACCEPT
 iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# Вложенный docker (dind): разрешаем трафик между IDE и локальными мостами контейнеров
+iptables -A OUTPUT -o docker0 -j ACCEPT
+iptables -A OUTPUT -o "br-+" -j ACCEPT
+iptables -A OUTPUT -o "veth+" -j ACCEPT
 # TCPMSS clamping: предотвращает застревание TLS/HTTPS на туннелях с меньшим MTU (1420)
 iptables -t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
 iptables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
 if command -v ip6tables >/dev/null 2>&1; then
     ip6tables -P OUTPUT DROP 2>/dev/null || true
     ip6tables -A OUTPUT -o lo -j ACCEPT 2>/dev/null || true
+    ip6tables -A OUTPUT -o docker0 -j ACCEPT 2>/dev/null || true
+    ip6tables -A OUTPUT -o "br-+" -j ACCEPT 2>/dev/null || true
+    ip6tables -A OUTPUT -o "veth+" -j ACCEPT 2>/dev/null || true
 fi
 
 # ── DNS: открываем резолверам только 53-й порт ───────────────
@@ -82,6 +89,10 @@ start_wireguard() {
         die "wireguard: в $conf нет поля Endpoint"
     fi
     install -m 600 "$conf" /run/wg0.conf          # имя файла = имя интерфейса
+    if ! grep -qi 'PersistentKeepalive' /run/wg0.conf; then
+        echo "PersistentKeepalive = 25" >> /run/wg0.conf
+        log "wireguard: добавлен PersistentKeepalive = 25"
+    fi
     wg-quick up /run/wg0.conf
     # Безопасный MTU (1280) предотвращает дроп крупных пакетов (Claude API requests) провайдерами
     ip link set dev wg0 mtu "${WG_MTU:-1280}" 2>/dev/null || true

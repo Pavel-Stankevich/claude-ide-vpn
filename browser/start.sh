@@ -48,4 +48,12 @@ WIDTH="${RESOLUTION%x*}"; HEIGHT="${RESOLUTION#*x}"
 ) &
 
 echo "[browser] noVNC: http://localhost:${BROWSER_PORT:-6080}/vnc.html  (или через IDE: /proxy/6080/vnc.html)"
-wait -n
+
+# ── watchdog: netns принадлежит vpn-контейнеру ───────────────
+while true; do
+    if [[ ! -d /sys/class/net/eth0 ]]; then
+        echo "[browser] сетевой namespace исчез (vpn перезапущен) — рестарт"
+        exit 1
+    fi
+    sleep 2 & wait $!
+done
