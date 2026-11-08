@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# playwright: системные зависимости браузеров Playwright + браузеры + Google Chrome + CLI.
+# Идемпотентен: при наличии библиотек, Chrome и CLI пропускает установку.
+set -euo pipefail
+
+# ── 0. Глобальный CLI @playwright/test ──
+if ! command -v playwright >/dev/null 2>&1; then
+    echo "==> [playwright] устанавливаю глобальный CLI @playwright/test..."
+    export NODE_OPTIONS="--tls-max-v1.2"
+    npm install -g @playwright/test >/dev/null 2>&1 || true
+fi
+
+# ── 1. Системные зависимости Playwright (apt) ──
+# Проверяем ключевые библиотеки (Chromium, Firefox, WebKit)
+if ldconfig -p 2>/dev/null | grep -q 'libvulkan\.so\.1' && ldconfig -p 2>/dev/null | grep -q 'libgtk-4\.so\.1'; then
+    echo "==> [playwright] системные зависимости браузеров уже установлены, пропускаю"
+else
+    echo "==> [playwright] устанавливаю системные зависимости Playwright (apt-get update + install-deps)..."
+    apt-get update -qq
+    npx playwright install-deps
+    echo "==> [playwright] системные зависимости установлены"
+fi
+
+# ── 2. Браузеры Playwright в кеше (~/.cache/ms-playwright) ──
+# Кеш примонтирован с хоста (IDE_HOME), поэтому переживает рестарт контейнера.
+PW_CACHE="${HOME:-/root}/.cache/ms-playwright"
+if ls -d "$PW_CACHE"/chromium-* >/dev/null 2>&1; then
+    echo "==> [playwright] браузеры уже скачаны в $PW_CACHE"
+else
+    echo "==> [playwright] скачиваю браузеры Playwright..."
+    npx playwright install
+fi
+
+# ── 3. Google Chrome для Playwright MCP плагина ──
+# Инструмент browser_navigate (@playwright/mcp) по умолчанию запускает Chrome из /opt/google/chrome/chrome
+if [ ! -f "/opt/google/chrome/chrome" ] && [ ! -f "/opt/google/chrome/chrome-bin" ]; then
+    echo "==> [playwright] устанавливаю Google Chrome для Playwright MCP..."
+    npx playwright install chrome || true
+fi
+
+# В Docker-контейнере под root Chrome не может запуститься без --no-sandbox.
+# Оборачиваем бинарник, чтобы любой вызов (в т.ч. из @playwright/mcp) автоматически добавлял --no-sandbox.
+if [ -f "/opt/google/chrome/chrome" ] && [ ! -f "/opt/google/chrome/chrome-bin" ]; then
+    echo "==> [playwright] настраиваю --no-sandbox wrapper для Chrome под root..."
+    mv /opt/google/chrome/chrome /opt/google/chrome/chrome-bin
+    cat << 'EOF' > /opt/google/chrome/chrome
+#!/usr/bin/env bash
+if [ "$(id -u)" -eq 0 ]; then
+    for arg in "$@"; do
+        if [ "$arg" = "--no-sandbox" ]; then
+            exec /opt/google/chrome/chrome-bin "$@"
+        fi
+    done
+    exec /opt/google/chrome/chrome-bin --no-sandbox "$@"
+else
+    exec /opt/google/chrome/chrome-bin "$@"
+fi
+EOF
+    chmod +x /opt/google/chrome/chrome
+fi
