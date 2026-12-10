@@ -162,6 +162,11 @@ EXTRA_APT_PACKAGES=postgresql-client redis-tools
 - Ставьте в `$HOME` (`~/.local/...`) — это `IDE_HOME`, переживает пересоздание,
   и повторные старты проходят быстро.
 - Отключить все скрипты: `INSTALL_SCRIPTS=0` в `.env`.
+- По умолчанию `TOOLS_AUTOUPDATE=1`: при каждом старте обновляются маркетплейсы
+  и плагины Claude Code, CLI `skills`, `archify`, `graphify`, Playwright и
+  проверяется обновление `terminal-browser`. Ошибка обновления записывается в лог,
+  а текущая версия сохраняется. `TOOLS_AUTOUPDATE=0` оставляет только установку
+  отсутствующих компонентов. Базовые Docker-образы этот режим не обновляет.
 - apt-системные пакеты по-прежнему — через `EXTRA_APT_PACKAGES` (они живут
   в образе и обновляются вместе с ним).
 
@@ -197,6 +202,7 @@ Wireguard: положите любой `*.conf` в `wireguard/` (имя не в�
 | `SDK_PKGS` | ide | тулчейны SDKMAN: `java:21.0.5-tem,maven:3.9.9` (версия опциональна) |
 | `CLAUDE_MARKETPLACES` | ide | маркетплейсы плагинов Claude Code: `owner/repo` (или полный URL) через запятую |
 | `CLAUDE_PLUGINS` | ide | плагины Claude Code: `имя@маркетплейс` через запятую (справа — короткое имя маркетплейса из `claude plugin marketplace list`) |
+| `TOOLS_AUTOUPDATE` | ide | `1` (дефолт) = обновлять плагины и инструменты при каждом старте; `0` = только установка отсутствующего |
 | `EXTRA_APT_PACKAGES` | ide | apt-пакеты при старте: `postgresql-client redis-tools` |
 | `CLAUDE_EXTENSION_AUTOUPDATE` | ide | `1` (дефолт) = при старте: `claude update` (CLI всегда с npm, мгновенный паблиш) + расширение до самой свежей доступной на галерее версии |
 | `CLAUDE_EXTENSION_REFRESH` | ide | `1` = переустанавливать расширение всегда, без сравнения версий |

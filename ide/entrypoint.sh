@@ -17,6 +17,7 @@ SDK_PKGS="${SDK_PKGS:-}"                    # тулчейны SDKMAN: "java:21.
 CLAUDE_MARKETPLACES="${CLAUDE_MARKETPLACES:-}"       # маркетплейсы плагинов: "gh:owner/repo,..." через запятую
 CLAUDE_PLUGINS="${CLAUDE_PLUGINS:-}"                 # плагины Claude Code: "имя@маркетплейс,..." через запятую
 EXTRA_APT_PACKAGES="${EXTRA_APT_PACKAGES:-}" # любые apt-пакеты при старте: "postgresql-client redis-tools"
+TOOLS_AUTOUPDATE="${TOOLS_AUTOUPDATE:-1}"           # 0 = только установка отсутствующего, без обновлений
 INSTALL_SCRIPTS="${INSTALL_SCRIPTS:-1}"             # 0 = не выполнять скрипты из install.d/
 CS_ARGS="${CS_ARGS:-}"                      # любые доп. флаги code-server
 GIT_USER_NAME="${GIT_USER_NAME:-}"
@@ -276,15 +277,17 @@ code-server --bind-addr "0.0.0.0:$PORT" --auth "$AUTH" --disable-telemetry ${CS_
 CS_PID=$!
 trap 'kill -TERM $CS_PID 2>/dev/null; exit 0' TERM INT
 
-if [[ "$CLAUDE_EXTENSION_AUTOUPDATE" == "1" || "$CLAUDE_EXTENSION_REFRESH" == "1" || -z "$(installed_ext_version)" ]]; then
+if [[ "$CLAUDE_EXTENSION_AUTOUPDATE" == "1" || "$CLAUDE_EXTENSION_REFRESH" == "1" || -z "$(installed_ext_version)" || -n "$CLAUDE_MARKETPLACES" || -n "$CLAUDE_PLUGINS" ]]; then
     (
         if ! command -v claude >/dev/null 2>&1; then
             log "устанавливаю Claude Code CLI через туннель..."
             npm install -g @anthropic-ai/claude-code >/dev/null 2>&1 || log "WARN: npm install claude-code не вышел"
-        else
+        elif [[ "$CLAUDE_EXTENSION_AUTOUPDATE" == "1" || "$CLAUDE_EXTENSION_REFRESH" == "1" ]]; then
             timeout 300 claude update >/dev/null 2>&1 || log "WARN: claude update не вышел (сеть/таймаут) — оставляю текущий CLI"
         fi
-        update_claude_extension
+        if [[ "$CLAUDE_EXTENSION_AUTOUPDATE" == "1" || "$CLAUDE_EXTENSION_REFRESH" == "1" || -z "$(installed_ext_version)" ]]; then
+            update_claude_extension
+        fi
 
         if [[ -n "$CLAUDE_MARKETPLACES" ]]; then
             local_m="${CLAUDE_MARKETPLACES//[[:space:]]/}"
@@ -294,14 +297,24 @@ if [[ "$CLAUDE_EXTENSION_AUTOUPDATE" == "1" || "$CLAUDE_EXTENSION_REFRESH" == "1
                 claude plugin marketplace add "$m" >/dev/null 2>&1 \
                     || log "WARN: маркетплейс $m не добавлен (нужен вход в Claude?)"
             done
+            if [[ "$TOOLS_AUTOUPDATE" == "1" ]]; then
+                claude plugin marketplace update >/dev/null 2>&1 \
+                    || log "WARN: обновление маркетплейсов не удалось — использую текущие версии"
+            fi
         fi
         if [[ -n "$CLAUDE_PLUGINS" ]]; then
             local_p="${CLAUDE_PLUGINS//[[:space:]]/}"
             IFS=',' read -ra ps <<< "$local_p"
             for plg in "${ps[@]}"; do
                 [[ -z "$plg" ]] && continue
-                claude plugin install "$plg" >/dev/null 2>&1 \
-                    || log "WARN: плагин $plg не установлен (маркетплейс добавлен? вход в Claude?)"
+                if claude plugin install "$plg" >/dev/null 2>&1; then
+                    if [[ "$TOOLS_AUTOUPDATE" == "1" ]]; then
+                        claude plugin update "$plg" >/dev/null 2>&1 \
+                            || log "WARN: плагин $plg не обновлён — использую текущую версию"
+                    fi
+                else
+                    log "WARN: плагин $plg не установлен (маркетплейс добавлен? вход в Claude?)"
+                fi
             done
         fi
 

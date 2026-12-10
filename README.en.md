@@ -164,6 +164,11 @@ ships at `install.d/terminal-browser.sh` (terminal-browser + Claude Code plugin)
 - Install into `$HOME` (`~/.local/...`) — that's `IDE_HOME`, it survives
   recreation, and subsequent startups pass quickly.
 - Disable all scripts: `INSTALL_SCRIPTS=0` in `.env`.
+- By default, `TOOLS_AUTOUPDATE=1` updates Claude Code marketplaces and plugins,
+  the `skills` CLI, `archify`, `graphify`, and Playwright on every startup, and
+  checks for a `terminal-browser` update. Update failures are logged and the
+  current version is kept. `TOOLS_AUTOUPDATE=0` only installs missing components.
+  This mode does not update base Docker images.
 - System-level apt packages still go through `EXTRA_APT_PACKAGES` (they live
   in the image and update with it).
 
@@ -199,6 +204,7 @@ is managed via compose `dns:`.
 | `SDK_PKGS` | ide | SDKMAN toolchains: `java:21.0.5-tem,maven:3.9.9` (version optional) |
 | `CLAUDE_MARKETPLACES` | ide | Claude Code plugin marketplaces: `owner/repo` (or a full URL), comma-separated |
 | `CLAUDE_PLUGINS` | ide | Claude Code plugins: `name@marketplace`, comma-separated (marketplace part = the short name from `claude plugin marketplace list`) |
+| `TOOLS_AUTOUPDATE` | ide | `1` (default) = update plugins and tools on every startup; `0` = install missing components only |
 | `EXTRA_APT_PACKAGES` | ide | apt packages on startup: `postgresql-client redis-tools` |
 | `CLAUDE_EXTENSION_AUTOUPDATE` | ide | `1` (default) = on startup: `claude update` (CLI always from npm, published instantly) + extension updated to the newest version available on the gallery |
 | `CLAUDE_EXTENSION_REFRESH` | ide | `1` = always reinstall the extension, skip version comparison |

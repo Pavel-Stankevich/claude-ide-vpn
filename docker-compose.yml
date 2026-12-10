@@ -11,6 +11,7 @@ services:
     ports:
       - "${BIND:-127.0.0.1}:${PORT:-8080}:${PORT:-8080}"                        # IDE
       - "${BROWSER_BIND:-127.0.0.1}:${BROWSER_PORT:-6080}:6080"                  # браузер (noVNC)
+      - "10.77.10.1:2375:2375"                                                   # DinD для Windows VM через DevNet
     env_file: .env                    # PROXY_MODE/PROXY_URL/NET_HOOK/T2S_LOGLEVEL — отсюда
     dns:                                # DNS идёт через туннель (default route -> tun)
       - ${DNS1:-8.8.8.8}
