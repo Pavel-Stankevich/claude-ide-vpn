@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # IDE-контейнер: ничего не знает про прокси/VPN/iptables — только netns
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl wget git jq gnupg tar unzip zip \
+        ca-certificates curl wget git jq gnupg tar unzip zip openssh-client \
         locales tzdata \
         nano htop \
         python3 python3-pip python3-venv build-essential \
